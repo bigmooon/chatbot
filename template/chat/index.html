@@ -1,116 +1,212 @@
 {% load static %}
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ko">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>EXAONE Chat</title>
-  <style>
-    * { box-sizing: border-box; }
-    body { font-family: -apple-system, "Pretendard", sans-serif; max-width: 760px; margin: 32px auto; padding: 0 16px; color: #222; background: #fafafa; }
-    h1 { font-size: 22px; margin-bottom: 8px; }
-    .subtitle { color: #666; font-size: 13px; margin-bottom: 24px; }
-    form { display: flex; gap: 8px; margin-bottom: 16px; }
-    textarea { flex: 1; min-height: 64px; padding: 10px 12px; border: 1px solid #ccc; border-radius: 8px; font-size: 14px; resize: vertical; font-family: inherit; }
-    button { padding: 0 20px; border: none; border-radius: 8px; background: #4338ca; color: white; font-weight: 600; cursor: pointer; }
-    button:disabled { background: #9aa0d4; cursor: not-allowed; }
-    .status { font-size: 13px; color: #666; min-height: 18px; margin-bottom: 16px; }
-    .status.error { color: #c0392b; }
-    .answer-box { background: white; border: 1px solid #e2e8f0; border-radius: 10px; padding: 16px; min-height: 80px; white-space: pre-wrap; line-height: 1.55; margin-bottom: 32px; }
-    h2 { font-size: 16px; margin: 0 0 8px; color: #444; }
-    .log { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin-bottom: 8px; font-size: 13px; }
-    .log .q { font-weight: 600; color: #1e293b; }
-    .log .a { color: #475569; margin-top: 4px; white-space: pre-wrap; }
-    .log .t { color: #94a3b8; font-size: 11px; margin-top: 6px; }
-  </style>
-</head>
-<body>
-  <h1>EXAONE 챗 (Django + RunPod GPU)</h1>
-  <p class="subtitle">질문을 입력하면 RunPod의 EXAONE-3.5-7.8B 모델이 답변하고, 결과는 RDS에 기록됩니다.</p>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EXAONE Chat</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        font-family: -apple-system, "Pretendard", sans-serif;
+        max-width: 760px;
+        margin: 32px auto;
+        padding: 0 16px;
+        color: #222;
+        background: #fafafa;
+      }
+      h1 {
+        font-size: 22px;
+        margin-bottom: 8px;
+      }
+      .subtitle {
+        color: #666;
+        font-size: 13px;
+        margin-bottom: 24px;
+      }
+      form {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      textarea {
+        flex: 1;
+        min-height: 64px;
+        padding: 10px 12px;
+        border: 1px solid #ccc;
+        border-radius: 8px;
+        font-size: 14px;
+        resize: vertical;
+        font-family: inherit;
+      }
+      button {
+        padding: 0 20px;
+        border: none;
+        border-radius: 8px;
+        background: #4338ca;
+        color: white;
+        font-weight: 600;
+        cursor: pointer;
+      }
+      button:disabled {
+        background: #9aa0d4;
+        cursor: not-allowed;
+      }
+      .status {
+        font-size: 13px;
+        color: #666;
+        min-height: 18px;
+        margin-bottom: 16px;
+      }
+      .status.error {
+        color: #c0392b;
+      }
+      .answer-box {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 10px;
+        padding: 16px;
+        min-height: 80px;
+        white-space: pre-wrap;
+        line-height: 1.55;
+        margin-bottom: 32px;
+      }
+      h2 {
+        font-size: 16px;
+        margin: 0 0 8px;
+        color: #444;
+      }
+      .log {
+        background: white;
+        border: 1px solid #e2e8f0;
+        border-radius: 8px;
+        padding: 12px 14px;
+        margin-bottom: 8px;
+        font-size: 13px;
+      }
+      .log .q {
+        font-weight: 600;
+        color: #1e293b;
+      }
+      .log .a {
+        color: #475569;
+        margin-top: 4px;
+        white-space: pre-wrap;
+      }
+      .log .t {
+        color: #94a3b8;
+        font-size: 11px;
+        margin-top: 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>챗봇</h1>
 
-  <form id="chat-form">
-    {% csrf_token %}
-    <textarea id="query" name="query" placeholder="예) 인공지능이 무엇인지 한 문단으로 설명해줘."></textarea>
-    <button type="submit" id="submit-btn">전송</button>
-  </form>
-  <div id="status" class="status"></div>
-  <div id="answer" class="answer-box">여기에 응답이 표시됩니다.</div>
+    <form id="chat-form">
+      {% csrf_token %}
+      <textarea id="query" name="query"></textarea>
+      <!-- enter 키로도 전송 가능하도록 설정 -->
+      <button type="submit" id="submit-btn" enter>전송</button>
+    </form>
+    <div id="status" class="status"></div>
 
-  <h2>최근 기록</h2>
-  <div id="recent">
-    {% for item in recent %}
+    <h2>최근 기록</h2>
+    <div id="recent">
+      {% for item in recent %}
       <div class="log">
         <div class="q">Q. {{ item.query }}</div>
         <div class="a">A. {{ item.answer }}</div>
         <div class="t">{{ item.created_at|date:"Y-m-d H:i:s" }}</div>
       </div>
-    {% empty %}
-      <p style="color:#888;font-size:13px;">아직 기록이 없습니다.</p>
-    {% endfor %}
-  </div>
+      {% empty %}
+      <p style="color: #888; font-size: 13px">아직 기록이 없습니다.</p>
+      {% endfor %}
+    </div>
 
-  <script>
-    const form = document.getElementById("chat-form");
-    const queryEl = document.getElementById("query");
-    const btn = document.getElementById("submit-btn");
-    const statusEl = document.getElementById("status");
-    const answerEl = document.getElementById("answer");
-    const recentEl = document.getElementById("recent");
+    <script>
+      const form = document.getElementById("chat-form");
+      const queryEl = document.getElementById("query");
+      const btn = document.getElementById("submit-btn");
+      const statusEl = document.getElementById("status");
+      const answerEl = document.getElementById("answer");
+      const recentEl = document.getElementById("recent");
 
-    function getCookie(name) {
-      const m = document.cookie.match(new RegExp("(?:^|; )" + name + "=([^;]*)"));
-      return m ? decodeURIComponent(m[1]) : null;
-    }
-
-    function escapeHtml(s) {
-      return s.replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
-    }
-
-    form.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const query = queryEl.value.trim();
-      if (!query) return;
-
-      btn.disabled = true;
-      statusEl.className = "status";
-      statusEl.textContent = "추론 중… (모델이 응답을 생성하고 있어요, 최대 2분)";
-      answerEl.textContent = "…";
-
-      try {
-        const resp = await fetch("/api/chat/", {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "X-CSRFToken": getCookie("csrftoken") || "",
-          },
-          body: JSON.stringify({ query }),
-        });
-        const data = await resp.json();
-        if (!resp.ok) {
-          throw new Error(data.error || `HTTP ${resp.status}`);
-        }
-
-        answerEl.textContent = data.answer;
-        statusEl.textContent = "완료 (" + new Date(data.created_at).toLocaleString() + ")";
-
-        const created = new Date(data.created_at);
-        const ts = created.toISOString().slice(0, 19).replace("T", " ");
-        const div = document.createElement("div");
-        div.className = "log";
-        div.innerHTML =
-          '<div class="q">Q. ' + escapeHtml(data.query) + '</div>' +
-          '<div class="a">A. ' + escapeHtml(data.answer) + '</div>' +
-          '<div class="t">' + ts + '</div>';
-        recentEl.prepend(div);
-        queryEl.value = "";
-      } catch (err) {
-        statusEl.className = "status error";
-        statusEl.textContent = "에러: " + err.message;
-        answerEl.textContent = "응답 실패";
-      } finally {
-        btn.disabled = false;
+      function getCookie(name) {
+        const m = document.cookie.match(
+          new RegExp("(?:^|; )" + name + "=([^;]*)"),
+        );
+        return m ? decodeURIComponent(m[1]) : null;
       }
-    });
-  </script>
-</body>
+
+      function escapeHtml(s) {
+        return s.replace(
+          /[&<>"']/g,
+          (c) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#39;",
+            })[c],
+        );
+      }
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const query = queryEl.value.trim();
+        if (!query) return;
+
+        btn.disabled = true;
+        statusEl.className = "status";
+        statusEl.textContent = "답변 중";
+        answerEl.textContent = "…";
+
+        try {
+          const resp = await fetch("/api/chat/", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRFToken": getCookie("csrftoken") || "",
+            },
+            body: JSON.stringify({ query }),
+          });
+          const data = await resp.json();
+          if (!resp.ok) {
+            throw new Error(data.error || `HTTP ${resp.status}`);
+          }
+
+          answerEl.textContent = data.answer;
+          statusEl.textContent =
+            "완료 (" + new Date(data.created_at).toLocaleString() + ")";
+
+          const created = new Date(data.created_at);
+          const ts = created.toISOString().slice(0, 19).replace("T", " ");
+          const div = document.createElement("div");
+          div.className = "log";
+          div.innerHTML =
+            '<div class="q">Q. ' +
+            escapeHtml(data.query) +
+            "</div>" +
+            '<div class="a">A. ' +
+            escapeHtml(data.answer) +
+            "</div>" +
+            '<div class="t">' +
+            ts +
+            "</div>";
+          recentEl.prepend(div);
+          queryEl.value = "";
+        } catch (err) {
+          statusEl.className = "status error";
+          statusEl.textContent = "에러: " + err.message;
+          answerEl.textContent = "응답 실패";
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    </script>
+  </body>
 </html>
